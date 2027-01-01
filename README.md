@@ -132,7 +132,9 @@ unique s’ouvrirait. Un code accepté vaut jusqu’à la fin de l’appel. Osca
 seul numéro.
 
 Un groupe qui contient un accès (un portail, une serrure, un relais) demande le code pour toute
-commande, fermer compris ; un groupe de volets roulants ou de lumières reste libre.
+commande, fermer compris. Un groupe de lumières reste libre ; un groupe de volets roulants aussi,
+si vous lui donnez le type « Volet roulant » (Afficher comme), sinon il s’ouvre avec le code comme
+un volet sans type. Un « Sans code » sur un groupe tombe si ses membres changent.
 
 Un « Sans code » vaut pour l’appareil choisi : supprimé puis remplacé par un autre du même nom, ou
 changé de type, il redemande le code. Un appareil sans identifiant unique (écrit en YAML sans

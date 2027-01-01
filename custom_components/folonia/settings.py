@@ -96,7 +96,7 @@ def shared(
 
 
 @callback
-def exemption_keys(hass: HomeAssistant, exempt: Iterable[str]) -> dict[str, dict[str, str | None]]:
+def exemption_keys(hass: HomeAssistant, exempt: Iterable[str]) -> dict[str, dict[str, Any]]:
     """L'empreinte de chaque appareil exempté, tel qu'il est à cet instant."""
     return {
         entity_id: exposure.exemption_key(hass, state)

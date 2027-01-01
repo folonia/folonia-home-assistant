@@ -483,7 +483,14 @@ async def test_groupe_de_volets_roulants_reste_libre(
     fake, entry, _ = linked
     hass.states.async_set("cover.volet_a", "closed", {"device_class": "shutter"})
     hass.states.async_set("cover.volet_b", "closed", {"device_class": "shutter"})
-    await _group(hass, entry, "cover.volets", ["cover.volet_a", "cover.volet_b"], state="closed")
+    await _group(
+        hass,
+        entry,
+        "cover.volets",
+        ["cover.volet_a", "cover.volet_b"],
+        state="closed",
+        device_class="shutter",
+    )
     for service in ("cover.open_cover", "cover.close_cover"):
         reply = await fake.request("command", entity_id="cover.volets", service=service, data={})
         assert reply["ok"] is True, service
@@ -514,3 +521,51 @@ async def test_groupe_de_lumieres_avec_un_relais_sous_code(
     hass.states.async_set("light.g2", "off", {"entity_id": ["light.g1"]})
     hass.states.async_set("light.g3", "off", {"entity_id": ["light.g2"]})
     assert exposure.opens_home(hass, hass.states.get("light.g3")) is True
+
+
+@pytest.mark.parametrize("attributes", [{"device_class": "gate"}, {}])
+async def test_liste_de_membres_vide_ne_libere_pas_un_portail(
+    hass: HomeAssistant,
+    linked: tuple[FakeFolonia, MockConfigEntry, list[Event]],  # noqa: F811
+    attributes: dict,
+) -> None:
+    """J : une liste de membres vide n'est pas un groupe ; la classe compte."""
+    fake, entry, _ = linked
+    calls = await _group(hass, entry, "cover.portail", [], state="closed", **attributes)
+    await _coded(fake, calls, "cover.portail", "cover.open_cover")
+
+
+async def test_groupe_de_volets_sans_classe_se_juge_sur_sa_classe(
+    hass: HomeAssistant,
+    linked: tuple[FakeFolonia, MockConfigEntry, list[Event]],  # noqa: F811
+) -> None:
+    """Sans classe, un groupe de volets roulants est traité comme un portail seul : ouvrir
+    demande le code, fermer un groupe ouvert non."""
+    fake, entry, _ = linked
+    hass.states.async_set("cover.volet_a", "open", {"device_class": "shutter"})
+    calls = await _group(hass, entry, "cover.volets", ["cover.volet_a"], state="open")
+    reply = await fake.request(
+        "command", entity_id="cover.volets", service="cover.close_cover", data={}
+    )
+    assert reply["ok"] is True
+    await _coded(fake, calls, "cover.volets", "cover.open_cover")
+
+
+async def test_exemption_d_un_groupe_tombe_si_un_membre_s_ajoute(
+    hass: HomeAssistant,
+    linked: tuple[FakeFolonia, MockConfigEntry, list[Event]],  # noqa: F811
+) -> None:
+    """K : « Sans code » sur un groupe de lumières ; le relais du portail y est ajouté ensuite."""
+    fake, entry, _ = linked
+    hass.states.async_set("light.salon", "off")
+    calls = await _group(hass, entry, "light.rez", ["light.salon"], state="off")
+    hass.states.async_set("switch.relais_portail", "off")
+    # Exemption d'un groupe qui ne demandait pas le code : la page ne la propose pas, la voici
+    # posée à la main, puis le groupe devient un accès.
+    await _exempt_now(hass, entry, "light.rez")
+    hass.states.async_set(
+        "light.rez",
+        "off",
+        {"friendly_name": "Groupe", "entity_id": ["light.salon", "switch.relais_portail"]},
+    )
+    await _coded(fake, calls, "light.rez", "light.turn_on")

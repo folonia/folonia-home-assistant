@@ -121,10 +121,13 @@ GROUP_DEPTH = 3
 
 @callback
 def _members(state: State) -> list[str] | None:
-    """Les membres d'un groupe (plateforme `group`, ancien groupe) : l'attribut `entity_id`."""
+    """Les membres d'un groupe (plateforme `group`, ancien groupe) : l'attribut `entity_id`.
+
+    Une liste vide n'en fait pas un groupe : l'appareil est jugé sur sa classe.
+    """
     members = state.attributes.get("entity_id")
     if isinstance(members, (list, tuple)):
-        return [m for m in members if isinstance(m, str)]
+        return [m for m in members if isinstance(m, str)] or None
     return None
 
 
@@ -158,9 +161,10 @@ def opens_home(hass: HomeAssistant, state: State, depth: int = 0) -> bool:
     """
     if state.domain in LOCKED_DOMAINS or _guarded_domain(hass, state):
         return True
-    group = _group_opens(hass, state, depth)
-    if group is not None:
-        return group
+    # Un membre qui ouvre la maison suffit ; sinon, la classe du groupe compte comme pour un
+    # appareil seul (troisième passage du 1er janvier 2027).
+    if _group_opens(hass, state, depth):
+        return True
     if state.domain != "cover":
         return False
     return state.attributes.get("device_class") not in FREE_COVER_CLASSES
@@ -180,7 +184,7 @@ def needs_code(hass: HomeAssistant, state: State, service: str, data: Mapping[st
         return False
     # Un relais, un script ou une scène : on ne sait pas ce qu'ils ouvrent, toute commande compte.
     # Un groupe qui contient un accès aussi : « fermer » part à tous ses membres, même fermés.
-    if _guarded_domain(hass, state) or _members(state) is not None:
+    if _guarded_domain(hass, state) or _group_opens(hass, state, 0):
         return True
     if service.startswith("alarm_control_panel.alarm_arm_"):
         return state.state != "disarmed"
@@ -215,16 +219,20 @@ def lock_open(options: Mapping[str, Any]) -> bool:
 
 
 @callback
-def exemption_key(hass: HomeAssistant, state: State) -> dict[str, str | None]:
+def exemption_key(hass: HomeAssistant, state: State) -> dict[str, Any]:
     """Ce qui fait l'appareil exempté, au-delà de son nom technique : son identifiant au registre
     des entités (un appareil supprimé puis remplacé en change) et sa classe."""
     entry = er.async_get(hass).async_get(state.entity_id)
     device_class = state.attributes.get("device_class")
-    return {
+    key: dict[str, Any] = {
         "id": entry.id if entry else None,
         "platform": entry.platform if entry else None,
         "class": device_class if isinstance(device_class, str) else None,
     }
+    # Un groupe exempté : ses membres aussi. Un portail ajouté ensuite redemande le code.
+    if (members := _members(state)) is not None:
+        key["members"] = sorted(set(members))
+    return key
 
 
 @callback
