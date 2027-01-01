@@ -58,7 +58,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: FoloniaConfigEntry) -> b
 def _migrate_exemptions(entry: FoloniaConfigEntry, hass: HomeAssistant) -> None:
     """Une fois les appareils chargés : chaque exemption d'avant 0.6.0 reçoit l'empreinte de son
     appareil. D'ici là, elle ne vaut rien et le code est demandé."""
-    migrated = settings.migrate_exemptions(hass, entry.options)
+    migrated = settings.migrate_exemptions(hass, entry.options, entry.modified_at)
     if migrated is not None:
         hass.config_entries.async_update_entry(entry, options=migrated)
 

@@ -18,6 +18,7 @@ l'entrée. Les règles sont celles de 0.4.0 et 0.4.1 :
 from __future__ import annotations
 
 from collections.abc import Callable, Iterable, Mapping
+from datetime import datetime
 from typing import Any
 
 from homeassistant.core import HomeAssistant, callback
@@ -105,16 +106,26 @@ def exemption_keys(hass: HomeAssistant, exempt: Iterable[str]) -> dict[str, dict
 
 
 @callback
-def migrate_exemptions(hass: HomeAssistant, options: Mapping[str, Any]) -> dict[str, Any] | None:
+def migrate_exemptions(
+    hass: HomeAssistant, options: Mapping[str, Any], saved: datetime | None = None
+) -> dict[str, Any] | None:
     """Les exemptions d'avant 0.6.0 n'ont pas d'empreinte : elles reçoivent celle de l'appareil
-    présent, une fois Home Assistant démarré. Un appareil absent perd la sienne. Rend les
-    nouvelles options, ou `None` s'il n'y a rien à reprendre."""
+    présent, une fois Home Assistant démarré. Un appareil absent perd la sienne, et un appareil
+    inscrit au registre après le dernier enregistrement des réglages (`saved`) aussi : ce n'est
+    pas lui qui a été exempté. Rend les nouvelles options, ou `None` s'il n'y a rien à reprendre.
+    """
     chosen = [e for e in options.get(CONF_EXEMPT, []) if isinstance(e, str)]
     stored = options.get(CONF_EXEMPT_KEYS)
     keys = dict(stored) if isinstance(stored, Mapping) else {}
     missing = [e for e in chosen if e not in keys]
     if not missing:
         return None
+    registry = er.async_get(hass)
+    missing = [
+        e
+        for e in missing
+        if saved is None or (entry := registry.async_get(e)) is None or entry.created_at <= saved
+    ]
     keys.update(exemption_keys(hass, missing))
     kept = [e for e in chosen if e in keys]
     return {**options, CONF_EXEMPT: kept, CONF_EXEMPT_KEYS: {e: keys[e] for e in kept}}

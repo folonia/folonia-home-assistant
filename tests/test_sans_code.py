@@ -15,6 +15,7 @@ from homeassistant.core import Event, HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
 from homeassistant.setup import async_setup_component
+from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.folonia import exposure, settings
@@ -393,3 +394,41 @@ async def test_une_scene_en_echec_n_est_pas_dite_lancee(
         "command", entity_id="scene.arrivee", service="scene.turn_on", data={}
     )
     assert reply.get("error") == "failed"
+
+
+async def test_exemption_d_avant_0_6_pas_reprise_par_un_appareil_plus_recent(
+    hass: HomeAssistant,
+    linked: tuple[FakeFolonia, MockConfigEntry, list[Event]],  # noqa: F811
+) -> None:
+    """Une prise exemptée en 0.5, supprimée, puis un relais du même nom inscrit après le dernier
+    enregistrement des réglages : au démarrage, son exemption n'est pas reprise."""
+    _, entry, _ = linked
+    registry = er.async_get(hass)
+    saved = dt_util.utcnow()
+    await asyncio.sleep(0.01)
+    relais = registry.async_get_or_create("switch", "demo", "relais", suggested_object_id="prise")
+    await _share(hass, entry, relais.entity_id, "switch.turn_on", {})
+    legacy = {**entry.options, CONF_EXEMPT: [relais.entity_id]}
+    legacy.pop(CONF_EXEMPT_KEYS, None)
+    migrated = settings.migrate_exemptions(hass, legacy, saved)
+    assert migrated is not None and migrated[CONF_EXEMPT] == []
+    # Inscrit avant : repris.
+    migrated = settings.migrate_exemptions(hass, legacy, dt_util.utcnow())
+    assert migrated is not None and migrated[CONF_EXEMPT] == [relais.entity_id]
+
+
+async def test_fermer_un_portail_a_l_etat_suppose_demande_le_code(
+    hass: HomeAssistant,
+    linked: tuple[FakeFolonia, MockConfigEntry, list[Event]],  # noqa: F811
+) -> None:
+    """Un portail de modèle « optimiste » dit ouvert ce qu'il a cru ouvrir : rien ne le prouve."""
+    fake, entry, _ = linked
+    calls = await _share(
+        hass,
+        entry,
+        "cover.portail",
+        "cover.close_cover",
+        {"device_class": "gate", "assumed_state": True},
+        state="open",
+    )
+    await _coded(fake, calls, "cover.portail", "cover.close_cover")

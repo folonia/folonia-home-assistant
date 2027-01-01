@@ -158,7 +158,11 @@ def needs_code(hass: HomeAssistant, state: State, service: str, data: Mapping[st
             return True
     elif service in LOCKED_COVER_SERVICES:
         return True
-    # Fermer, arrêter, position 0 : libres pour un portail ouvert ou qui s'ouvre seulement.
+    # Fermer, arrêter, position 0 : libres pour un portail ouvert ou qui s'ouvre seulement, et
+    # dont l'état est mesuré : un état supposé (volet de modèle « optimiste ») peut dire ouvert
+    # un portail fermé.
+    if state.attributes.get("assumed_state") is True:
+        return True
     return state.state not in COVER_OPEN_STATES
 
 
