@@ -1,3 +1,5 @@
 # Banc de test de Home Assistant (cœur 2026.10.4), épinglé : la CI rejoue ce qui a été essayé.
 pytest-homeassistant-custom-component==0.13.375
 ruff==0.16.10
+# habluetooth n'est pas épinglé par le banc, et ses versions 10 cassent ses propres essais.
+habluetooth==7.1.2
