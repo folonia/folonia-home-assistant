@@ -30,6 +30,7 @@ from .const import (
     DEFAULT_LOCK_OPEN,
     DEFAULT_LOCK_READ,
     DOMAIN,
+    GUARDED_COMMAND_DOMAINS,
     LOCKED_COVER_CLASSES,
     LOCKED_COVER_SERVICES,
     LOCKED_DOMAINS,
@@ -100,10 +101,17 @@ def controllable(hass: HomeAssistant) -> list[str]:
 
 @callback
 def opens_home(state: State) -> bool:
-    """Serrures, alarme, portail, porte de garage : ce qui ouvre la maison."""
-    return state.domain in LOCKED_DOMAINS or (
-        state.domain == "cover" and state.attributes.get("device_class") in LOCKED_COVER_CLASSES
-    )
+    """Serrures, alarme, portail, porte de garage : ce qui ouvre la maison.
+
+    Aussi ce qui peut l'ouvrir sans le dire : relais, interrupteur, script, scène, volet sans
+    classe. Un « Sans code » le libère, appareil par appareil.
+    """
+    if state.domain in LOCKED_DOMAINS or state.domain in GUARDED_COMMAND_DOMAINS:
+        return True
+    if state.domain != "cover":
+        return False
+    device_class = state.attributes.get("device_class")
+    return device_class is None or device_class in LOCKED_COVER_CLASSES
 
 
 @callback
@@ -117,6 +125,9 @@ def needs_code(state: State, service: str, data: Mapping[str, Any]) -> bool:
     """
     if not opens_home(state):
         return False
+    # Un relais, un script ou une scène : on ne sait pas ce qu'ils ouvrent, toute commande compte.
+    if state.domain in GUARDED_COMMAND_DOMAINS:
+        return True
     if service.startswith("alarm_control_panel.alarm_arm_"):
         return state.state != "disarmed"
     if service in LOCKED_SERVICES:

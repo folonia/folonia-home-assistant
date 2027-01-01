@@ -880,9 +880,9 @@ class FoloniaPanel extends HTMLElement {
       </div>
       <div class="card pad">
         <h2>Quand demander le code</h2>
-        <p class="hint">Par défaut, Oscar demande votre code ou votre mot de passe avant d’ouvrir la maison, et avant de dire ce qui révèle qu’elle est vide. Chaque protection se décoche, en connaissance de cause. Le code ne couvre que les appareils que Home Assistant déclare comme serrure, alarme, portail ou porte : un portail commandé par un interrupteur ou un script n’est pas protégé. Un code accepté vaut jusqu’à la fin de l’appel.</p>
+        <p class="hint">Par défaut, Oscar demande votre code ou votre mot de passe avant d’ouvrir la maison, et avant de dire ce qui révèle qu’elle est vide. Chaque protection se décoche, en connaissance de cause. Le code couvre serrures, alarme, portails, portes, fenêtres, et aussi interrupteurs, scripts, scènes et volets sans type, qui peuvent commander un portail. Un code accepté vaut jusqu’à la fin de l’appel.</p>
         <div class="opt">
-          <div><b>Pour déverrouiller, désarmer, ouvrir</b><p>Serrures, alarme, portail et porte de garage ne s’ouvrent qu’avec votre code ou votre mot de passe.</p></div>
+          <div><b>Pour déverrouiller, désarmer, ouvrir</b><p>Serrures, alarme, portail et porte de garage ne s’ouvrent qu’avec votre code ou votre mot de passe ; interrupteurs, scripts et scènes aussi, quoi qu’ils commandent.</p></div>
           ${toggle('data-prot="lock_open"', lockOpen, false, "Code pour déverrouiller, désarmer, ouvrir")}
         </div>
         ${
@@ -899,7 +899,7 @@ class FoloniaPanel extends HTMLElement {
             ? ""
             : `<div class="warnbox" role="status">Décoché : Oscar dit l’état de ces appareils à quiconque appelle depuis votre numéro.</div>`
         }
-        <p class="hint">Verrouiller, armer une alarme désarmée, fermer et arrêter ne demandent jamais de code. Les appareils marqués « Sans code » dans la liste n’en demandent jamais.</p>
+        <p class="hint">Interrupteurs, scripts, scènes et volets sans type demandent aussi le code, quoi qu’ils commandent : un portail peut s’y cacher. Verrouiller, armer une alarme désarmée, fermer un volet ou un portail et arrêter ne demandent jamais de code. Les appareils marqués « Sans code » dans la liste n’en demandent jamais.</p>
       </div>
       <div class="card pad">
         <h2>Verrou vocal</h2>

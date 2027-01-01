@@ -122,16 +122,15 @@ Tout ce que la page envoie est vérifié par l’intégration, qui l’applique 
 Chaque protection est **cochée par défaut, expliquée, et se décoche** : nous proposons ce qu’il
 faut pour la sécurité ; si vous préférez faire autrement, vous décidez en connaissance de cause.
 
-**Ce que le code ne couvre pas :** il dépend du type que Home Assistant donne à l’appareil. Un
-portail ou une serrure commandés par un interrupteur, un script ou une scène, ou un appareil sans
-classe, s’ouvrent sans code : ne les cochez en commande que si vous l’acceptez. Fermer un portail ou
-une porte de garage à distance ne demande jamais de code non plus, et un store ou un volet s’ouvrent
-sans code. Un code accepté vaut jusqu’à la
-fin de l’appel. Oscar vous reconnaît à votre seul numéro.
+**Ce que le code couvre :** serrures, alarme, portails, portes, fenêtres, et aussi tout ce qui peut
+commander un portail sans le dire : interrupteurs et relais, scripts, scènes, volets sans type. Pour
+une prise de salon que vous voulez commander librement, réglez-la **Sans code**. Fermer un portail ou
+une porte de garage ne demande jamais de code, et un store ou un volet roulant s’ouvrent sans code.
+Un code accepté vaut jusqu’à la fin de l’appel. Oscar vous reconnaît à votre seul numéro.
 
 | Réglage | Par défaut | Ce qu’il fait |
 | --- | --- | --- |
-| **Code pour déverrouiller, désarmer, ouvrir** | coché | Déverrouiller une serrure, désarmer l’alarme, ouvrir le portail ou la porte de garage demandent le code ou le mot de passe. Décoché, quiconque appelle depuis votre numéro peut le demander à Oscar. |
+| **Code pour déverrouiller, désarmer, ouvrir** | coché | Déverrouiller une serrure, désarmer l’alarme, ouvrir le portail ou la porte de garage, et toute commande d’un interrupteur, d’un script ou d’une scène, demandent le code ou le mot de passe. Décoché, quiconque appelle depuis votre numéro peut le demander à Oscar. |
 | **Code pour lire les appareils sensibles** | coché | La présence, une serrure, l’alarme, une porte ou une fenêtre (marquées d’un ⚠) disent quand votre maison est vide : Oscar n’en dit l’état qu’après le code ou le mot de passe. |
 | **Appareils sans code** | aucun | Parmi les appareils partagés sous protection, ceux qu’Oscar lit et commande sans code, même cases cochées. Par exemple la porte du garage, pour demander « J’ai bien fermé le garage ? » sans code. |
 | **Code chiffré**, **Mot de passe parlé** | aucun | Les secrets, l’un ou l’autre. Laissez le champ vide pour garder ce qui est réglé ; **Effacer** efface chacun. |
@@ -266,7 +265,7 @@ assistants. Your home opens an outbound connection: no open port, no Home Assist
 your home. By default, unlocking, disarming, opening a gate or garage door, and reading
 presence, locks, alarm, doors and windows require a secret checked locally: a four to eight
 digit code, spoken or typed on the phone keypad, or a spoken password (a word or a short
-phrase), either one. Each protection can be unticked and devices can be exempted, knowingly. The code only covers devices Home Assistant declares as locks, alarms, gates and the like: a gate driven by a switch, script or scene is not protected. Five wrong attempts in twenty-four hours block the lock. Every read and
+phrase), either one. Each protection can be unticked and devices can be exempted, knowingly. The code covers locks, alarms, gates, doors and windows, and also switches, scripts, scenes and covers without a class, which may drive a gate; mark a device "Sans code" to command it freely. Five wrong attempts in twenty-four hours block the lock. Every read and
 command goes to the logbook; the “Oscar access” switch cuts everything. Install from the Home
 Assistant Marketplace (2026.11 or newer; HACS before that), then add the Folonia integration with
 the eight-character code from your Folonia account. Settings live in the **Folonia** page of the

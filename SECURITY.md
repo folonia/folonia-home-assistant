@@ -28,4 +28,4 @@ la retirons et Home Assistant vous propose la mise à jour.
   ce qui ouvre la maison.
 - Le code ou le mot de passe passe par le service le temps de chaque demande. Folonia ne le garde
   pas, mais le verrou arrête un essai à l’aveugle, pas un service compromis qui l’aurait capté.
-- Le code ne couvre que les appareils que Home Assistant déclare du bon type : voir le README.
+- Un volet roulant ou un store s’ouvre sans code, et un appareil réglé « Sans code » aussi : voir le README.

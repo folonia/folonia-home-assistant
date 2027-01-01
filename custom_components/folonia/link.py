@@ -41,6 +41,7 @@ from .const import (
     STATE_SETTLE,
     STATE_SETTLE_DEADLINE,
     STATES_IN_TRANSIT,
+    UNAWAITED_DOMAINS,
     VERSION,
 )
 from .journal import Journal
@@ -395,7 +396,9 @@ class FoloniaLink:
         started = self.hass.loop.time()
         try:
             async with asyncio.timeout(SERVICE_TIMEOUT):
-                await self.hass.services.async_call(domain, service, data, blocking=True)
+                await self.hass.services.async_call(
+                    domain, service, data, blocking=domain not in UNAWAITED_DOMAINS
+                )
         except Exception as err:  # tout refus de Home Assistant est un échec, dit à Oscar
             _LOGGER.warning("commande Folonia refusée par Home Assistant : %s", err)
             self.journal.record(f"commande refusée : {service}", entity_id, refused=True)

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 DOMAIN = "folonia"
-VERSION = "0.5.3"
+VERSION = "0.6.0"
 
 #: La page Folonia de la barre latérale : adresse, titre, icône.
 PANEL_URL = "folonia"
@@ -89,6 +89,13 @@ CONTROL_DOMAINS = frozenset(SERVICES)
 #: Ce qui ouvre la maison : serrures, alarme, et les ouvertures qui y donnent accès.
 LOCKED_DOMAINS = frozenset({"lock", "alarm_control_panel"})
 LOCKED_COVER_CLASSES = frozenset({"garage", "garage_door", "gate", "door", "window"})
+#: Ce qui peut ouvrir la maison sans qu'on le sache : un relais de portail, un script, une scène.
+#: Toute commande y demande le code, sauf appareil laissé « Sans code » (relecture du 1er janvier
+#: 2027). Un volet sans classe est traité comme un portail ; « shutter » et « blind » restent
+#: libres.
+GUARDED_COMMAND_DOMAINS = frozenset({"switch", "input_boolean", "script", "scene"})
+#: Lancés sans attendre leur fin : un script lent ne retient pas les demandes suivantes.
+UNAWAITED_DOMAINS = frozenset({"script", "scene"})
 #: Sous code tant que `lock_open` est coché (par défaut) : déverrouiller, désarmer, ouvrir une
 #: porte ou un portail (`set_cover_position` au-dessus de zéro aussi). Verrouiller, armer une
 #: alarme désarmée, fermer et arrêter passent sans code.
