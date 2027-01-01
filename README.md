@@ -128,6 +128,10 @@ une prise de salon que vous voulez commander librement, réglez-la **Sans code**
 une porte de garage ne demande jamais de code, et un store ou un volet roulant s’ouvrent sans code.
 Un code accepté vaut jusqu’à la fin de l’appel. Oscar vous reconnaît à votre seul numéro.
 
+Lumières, ventilateurs, chauffage, chauffe-eau, humidificateurs, lecteurs et aspirateurs se commandent
+sans code. Si l’un d’eux pilote un accès (par exemple une « lumière » de modèle qui actionne le relais
+du portail), ne le partagez pas, ou exposez-le sous un interrupteur ou un volet, qui demandent le code.
+
 | Réglage | Par défaut | Ce qu’il fait |
 | --- | --- | --- |
 | **Code pour déverrouiller, désarmer, ouvrir** | coché | Déverrouiller une serrure, désarmer l’alarme, ouvrir le portail ou la porte de garage, et toute commande d’un interrupteur, d’un script ou d’une scène, demandent le code ou le mot de passe. Décoché, quiconque appelle depuis votre numéro peut le demander à Oscar. |
