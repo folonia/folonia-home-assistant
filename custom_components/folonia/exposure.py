@@ -23,18 +23,21 @@ from .const import (
     ASSISTANT,
     CONF_CONTROL,
     CONF_EXEMPT,
+    CONF_EXEMPT_KEYS,
     CONF_LOCK_OPEN,
     CONF_LOCK_READ,
     CONF_READ,
     CONTROL_DOMAINS,
+    COVER_OPEN_STATES,
     DEFAULT_LOCK_OPEN,
     DEFAULT_LOCK_READ,
     DOMAIN,
+    FREE_COVER_CLASSES,
     GUARDED_COMMAND_DOMAINS,
-    LOCKED_COVER_CLASSES,
     LOCKED_COVER_SERVICES,
     LOCKED_DOMAINS,
     LOCKED_SERVICES,
+    RELAY_PLATFORMS,
     SENSITIVE_CLASSES,
     SENSITIVE_DOMAINS,
 )
@@ -100,44 +103,63 @@ def controllable(hass: HomeAssistant) -> list[str]:
 
 
 @callback
-def opens_home(state: State) -> bool:
-    """Serrures, alarme, portail, porte de garage : ce qui ouvre la maison.
-
-    Aussi ce qui peut l'ouvrir sans le dire : relais, interrupteur, script, scène, volet sans
-    classe. Un « Sans code » le libère, appareil par appareil.
-    """
-    if state.domain in LOCKED_DOMAINS or state.domain in GUARDED_COMMAND_DOMAINS:
-        return True
-    if state.domain != "cover":
-        return False
-    device_class = state.attributes.get("device_class")
-    return device_class is None or device_class in LOCKED_COVER_CLASSES
+def _relay(hass: HomeAssistant, state: State) -> bool:
+    """Un interrupteur présenté comme autre chose (une lumière, un ventilateur…) : un relais."""
+    entry = er.async_get(hass).async_get(state.entity_id)
+    return entry is not None and entry.platform in RELAY_PLATFORMS
 
 
 @callback
-def needs_code(state: State, service: str, data: Mapping[str, Any]) -> bool:
+def _guarded_domain(hass: HomeAssistant, state: State) -> bool:
+    """Relais, interrupteur, script, scène : on ne sait pas ce qu'ils ouvrent."""
+    return state.domain in GUARDED_COMMAND_DOMAINS or _relay(hass, state)
+
+
+@callback
+def opens_home(hass: HomeAssistant, state: State) -> bool:
+    """Serrures, alarme, portail, porte de garage : ce qui ouvre la maison.
+
+    Aussi ce qui peut l'ouvrir sans le dire : relais (même présenté comme une lumière),
+    interrupteur, script, scène, volet sans classe ou d'une classe inconnue. Seuls les volets
+    roulants, stores, rideaux, auvents et clapets sont libres. Un « Sans code » libère un
+    appareil, un par un.
+    """
+    if state.domain in LOCKED_DOMAINS or _guarded_domain(hass, state):
+        return True
+    if state.domain != "cover":
+        return False
+    return state.attributes.get("device_class") not in FREE_COVER_CLASSES
+
+
+@callback
+def needs_code(hass: HomeAssistant, state: State, service: str, data: Mapping[str, Any]) -> bool:
     """Ce qui ouvre la maison : déverrouiller, désarmer, ouvrir une porte ou un portail.
 
-    Verrouiller, armer une alarme désarmée, fermer, arrêter : sans code. Changer le mode d'une
-    alarme armée ou déclenchée, oui : c'est l'affaiblir ou la faire taire. `service` est
-    `domaine.service`. Les réglages (`lock_open`, exemptions) sont appliqués par
+    Verrouiller, armer une alarme désarmée : sans code. Fermer ou arrêter un portail, aussi,
+    mais seulement s'il est ouvert ou s'ouvre : un portail à impulsion fermé s'ouvrirait.
+    Changer le mode d'une alarme armée ou déclenchée, oui : c'est l'affaiblir ou la faire taire.
+    `service` est `domaine.service`. Les réglages (`lock_open`, exemptions) sont appliqués par
     `command_guarded`.
     """
-    if not opens_home(state):
+    if not opens_home(hass, state):
         return False
     # Un relais, un script ou une scène : on ne sait pas ce qu'ils ouvrent, toute commande compte.
-    if state.domain in GUARDED_COMMAND_DOMAINS:
+    if _guarded_domain(hass, state):
         return True
     if service.startswith("alarm_control_panel.alarm_arm_"):
         return state.state != "disarmed"
     if service in LOCKED_SERVICES:
         return True
-    if service not in LOCKED_COVER_SERVICES:
+    if state.domain != "cover":
         return False
     if service == "cover.set_cover_position":
         position = data.get("position", 0)
-        return not isinstance(position, (int, float)) or position > 0
-    return True
+        if not isinstance(position, (int, float)) or position > 0:
+            return True
+    elif service in LOCKED_COVER_SERVICES:
+        return True
+    # Fermer, arrêter, position 0 : libres pour un portail ouvert ou qui s'ouvre seulement.
+    return state.state not in COVER_OPEN_STATES
 
 
 @callback
@@ -153,8 +175,21 @@ def lock_open(options: Mapping[str, Any]) -> bool:
 
 
 @callback
+def exemption_key(hass: HomeAssistant, state: State) -> dict[str, str | None]:
+    """Ce qui fait l'appareil exempté, au-delà de son nom technique : son identifiant au registre
+    des entités (un appareil supprimé puis remplacé en change) et sa classe."""
+    entry = er.async_get(hass).async_get(state.entity_id)
+    device_class = state.attributes.get("device_class")
+    return {
+        "id": entry.id if entry else None,
+        "platform": entry.platform if entry else None,
+        "class": device_class if isinstance(device_class, str) else None,
+    }
+
+
+@callback
 def exempt(options: Mapping[str, Any]) -> frozenset[str]:
-    """Les appareils que l'utilisateur a choisi de laisser sans code, lus et commandés."""
+    """Les noms des appareils laissés sans code, tels qu'enregistrés ; voir `is_exempt`."""
     chosen = options.get(CONF_EXEMPT, [])
     if not isinstance(chosen, list):
         return frozenset()
@@ -162,20 +197,39 @@ def exempt(options: Mapping[str, Any]) -> frozenset[str]:
 
 
 @callback
-def read_guarded(state: State, options: Mapping[str, Any]) -> bool:
+def is_exempt(hass: HomeAssistant, state: State, options: Mapping[str, Any]) -> bool:
+    """Cet appareil est laissé sans code : son nom est exempté, et c'est bien le même appareil.
+
+    Une exemption sans empreinte (d'avant 0.6.0, pas encore reprise au démarrage) ne vaut rien :
+    le code est demandé.
+    """
+    if state.entity_id not in exempt(options):
+        return False
+    keys = options.get(CONF_EXEMPT_KEYS)
+    if not isinstance(keys, Mapping):
+        return False
+    return keys.get(state.entity_id) == exemption_key(hass, state)
+
+
+@callback
+def read_guarded(hass: HomeAssistant, state: State, options: Mapping[str, Any]) -> bool:
     """L'état de cette entité ne sort qu'avec le bon code : sensible, case cochée, non exemptée."""
-    return lock_read(options) and is_sensitive(state) and state.entity_id not in exempt(options)
+    return lock_read(options) and is_sensitive(state) and not is_exempt(hass, state, options)
 
 
 @callback
 def command_guarded(
-    state: State, service: str, data: Mapping[str, Any], options: Mapping[str, Any]
+    hass: HomeAssistant,
+    state: State,
+    service: str,
+    data: Mapping[str, Any],
+    options: Mapping[str, Any],
 ) -> bool:
     """Cette commande exige le code : elle ouvre la maison, case cochée, appareil non exempté."""
     return (
         lock_open(options)
-        and state.entity_id not in exempt(options)
-        and needs_code(state, service, data)
+        and not is_exempt(hass, state, options)
+        and needs_code(hass, state, service, data)
     )
 
 

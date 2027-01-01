@@ -205,6 +205,7 @@ const STYLE = `
   h2 { font-size: 16px; font-weight: 500; margin: 0; }
   p { margin: 0; }
   .hint { font-size: 13px; color: var(--f-muted); }
+  .who small.ask { color: var(--f-warn-text); }
   .note { padding: 0 4px; }
   .banner { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; padding: 12px 16px; border-radius: 12px; background: var(--f-warn-bg); color: var(--f-warn-text); font-size: 14px; }
   .banner p { flex: 1 1 16rem; }
@@ -735,7 +736,11 @@ class FoloniaPanel extends HTMLElement {
       : "";
     const names = `<span class="title"><b title="${id}">${esc(name)}</b>${
       d.aliases_editable ? PEN_ICON : ""
-    }</span>${aka}<small>${details}${d.sensitive ? ' · <span class="warn">⚠ sensible</span>' : ""}</small>`;
+    }</span>${aka}<small>${details}${d.sensitive ? ' · <span class="warn">⚠ sensible</span>' : ""}</small>${
+      this._asksCode(d, choice)
+        ? `<small class="ask">Oscar demandera le code. Pas un accès ? Cochez « Sans code ».</small>`
+        : ""
+    }`;
     // Un appareil au registre des entités : toucher son nom ouvre ses alias.
     const who = d.aliases_editable
       ? `<button class="names" type="button" data-act="aliases" data-id="${id}" aria-haspopup="dialog">${names}<span class="vh">, modifier les alias</span></button>`
@@ -882,7 +887,7 @@ class FoloniaPanel extends HTMLElement {
         <h2>Quand demander le code</h2>
         <p class="hint">Par défaut, Oscar demande votre code ou votre mot de passe avant d’ouvrir la maison, et avant de dire ce qui révèle qu’elle est vide. Chaque protection se décoche, en connaissance de cause. Le code couvre serrures, alarme, portails, portes, fenêtres, et aussi interrupteurs, scripts, scènes et volets sans type, qui peuvent commander un portail. Un code accepté vaut jusqu’à la fin de l’appel.</p>
         <div class="opt">
-          <div><b>Pour déverrouiller, désarmer, ouvrir</b><p>Serrures, alarme, portail et porte de garage ne s’ouvrent qu’avec votre code ou votre mot de passe ; interrupteurs, scripts et scènes aussi, quoi qu’ils commandent.</p></div>
+          <div><b>Pour déverrouiller, désarmer, ouvrir</b><p>Serrures, alarme, portail et porte de garage ne s’ouvrent qu’avec votre code ou votre mot de passe ; interrupteurs, relais, scripts et scènes aussi, quoi qu’ils commandent.</p></div>
           ${toggle('data-prot="lock_open"', lockOpen, false, "Code pour déverrouiller, désarmer, ouvrir")}
         </div>
         ${
@@ -899,7 +904,7 @@ class FoloniaPanel extends HTMLElement {
             ? ""
             : `<div class="warnbox" role="status">Décoché : Oscar dit l’état de ces appareils à quiconque appelle depuis votre numéro.</div>`
         }
-        <p class="hint">Interrupteurs, scripts, scènes et volets sans type demandent aussi le code, quoi qu’ils commandent : un portail peut s’y cacher. Verrouiller, armer une alarme désarmée, fermer un volet ou un portail et arrêter ne demandent jamais de code. Les appareils marqués « Sans code » dans la liste n’en demandent jamais.</p>
+        <p class="hint">Interrupteurs et relais (même présentés comme une lumière), scripts, scènes et volets sans type ou d’un type inconnu demandent aussi le code, quoi qu’ils commandent : un portail peut s’y cacher. Verrouiller, armer une alarme désarmée, fermer ou arrêter un volet ou un portail ouvert ne demandent jamais de code ; un portail déjà fermé, si : il pourrait s’ouvrir. Les appareils marqués « Sans code » dans la liste n’en demandent jamais.</p>
       </div>
       <div class="card pad">
         <h2>Verrou vocal</h2>
@@ -1043,6 +1048,16 @@ class FoloniaPanel extends HTMLElement {
       }
       this._renderSavebar();
     }
+  }
+
+  /** Juste coché en commande, un appareil qui demandera le code sans être une serrure ou une
+   * alarme (une prise, un script…) : la page propose « Sans code », pour que le code ne soit pas
+   * demandé à chaque prise et que personne ne décoche toute la protection par lassitude. */
+  _asksCode(device, choice) {
+    if (!choice.control || choice.exempt || !device.opens_home) return false;
+    if (!this._protection("lock_open")) return false;
+    if (device.domain === "lock" || device.domain === "alarm_control_panel") return false;
+    return !this._savedOf(device).control;
   }
 
   /** Commander rend lisible ; plus partagé, plus d'exemption. Les règles sont refaites au serveur. */

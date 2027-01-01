@@ -19,6 +19,7 @@ from custom_components.folonia import exposure, settings
 from custom_components.folonia.const import (
     CONF_CONTROL,
     CONF_EXEMPT,
+    CONF_EXEMPT_KEYS,
     CONF_LINK_ID,
     CONF_LOCK_HASH,
     CONF_LOCK_OPEN,
@@ -241,6 +242,7 @@ async def test_enregistrement_applique_sans_redemarrage(
         CONF_READ: ["light.cuisine", "sensor.salon"],
         CONF_CONTROL: ["light.cuisine"],
         CONF_EXEMPT: [],
+        CONF_EXEMPT_KEYS: {},
         CONF_LOCK_OPEN: True,
         CONF_LOCK_READ: True,
     }
@@ -318,9 +320,9 @@ async def test_secret_necessaire_enregistre_quand_meme(
     assert entry.options[CONF_CONTROL] == ["lock.entree"]
     assert reply["result"]["secret_needed"] is True
     await hass.async_block_till_done()
-    # D'ici là, Oscar refuse ce qui demande un code.
+    # D'ici là, Oscar refuse ce qui demande un code, et sait dire pourquoi.
     refused = await fake.request("command", entity_id="lock.entree", service="lock.unlock", data={})
-    assert refused["ok"] is False and refused["error"] == "forbidden"
+    assert refused["ok"] is False and refused["error"] == "code_not_set"
     # Exemptée, plus rien n'exige de secret.
     reply = await _ws(client, type="folonia/save", exempt=["lock.entree"])
     assert reply["result"]["secret_needed"] is False
@@ -628,8 +630,11 @@ async def test_reglages_d_une_installation_0_4(
     assert entry.options[CONF_LOCK_READ] is True
     assert entry.options[CONF_EXEMPT] == old[CONF_EXEMPT]
     assert _seen(hass, entry.options) == before
-    # Les protections et les exemptions s'appliquent comme avant.
+    # Les protections et les exemptions s'appliquent comme avant : au démarrage, chaque
+    # exemption a reçu l'empreinte de son appareil.
+    assert set(entry.options[CONF_EXEMPT_KEYS]) == set(old[CONF_EXEMPT])
     for entity_id in ("cover.garage", "lock.entree"):
         state = hass.states.get(entity_id)
-        assert exposure.read_guarded(state, entry.options) is exposure.read_guarded(state, old)
+        guarded = exposure.read_guarded(hass, state, entry.options)
+        assert guarded is (entity_id not in old[CONF_EXEMPT])
     assert await hass.config_entries.async_unload(entry.entry_id)

@@ -16,6 +16,7 @@ from .const import (
     CONF_CODE,
     CONF_CONTROL,
     CONF_EXEMPT,
+    CONF_EXEMPT_KEYS,
     CONF_LINK_ID,
     CONF_LOCK_OPEN,
     CONF_LOCK_READ,
@@ -85,6 +86,7 @@ class FoloniaConfigFlow(ConfigFlow, domain=DOMAIN):
                         CONF_LOCK_OPEN: DEFAULT_LOCK_OPEN,
                         CONF_LOCK_READ: DEFAULT_LOCK_READ,
                         CONF_EXEMPT: [],
+                        CONF_EXEMPT_KEYS: {},
                     },
                 )
         return self.async_show_form(

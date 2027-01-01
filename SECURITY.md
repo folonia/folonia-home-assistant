@@ -28,7 +28,8 @@ la retirons et Home Assistant vous propose la mise à jour.
   ce qui ouvre la maison.
 - Le code ou le mot de passe passe par le service le temps de chaque demande. Folonia ne le garde
   pas, mais le verrou arrête un essai à l’aveugle, pas un service compromis qui l’aurait capté.
-- Un volet roulant ou un store s’ouvre sans code, et un appareil réglé « Sans code » aussi : voir le README.
-- Lumières, ventilateurs, chauffage et autres appareils du quotidien se commandent sans code. Un
-  accès piloté par l’un d’eux doit rester hors du partage, ou être exposé sous un interrupteur ou un
-  volet.
+- Un volet roulant, un store, un rideau ou un auvent s’ouvre sans code, et un appareil réglé « Sans
+  code » aussi : voir le README.
+- Lumières, ventilateurs, chauffage et autres appareils du quotidien se commandent sans code, sauf un
+  interrupteur présenté comme tel. Un accès piloté par l’un d’eux (lumière de modèle, groupe) doit
+  rester hors du partage, ou être exposé sous un interrupteur ou un volet.

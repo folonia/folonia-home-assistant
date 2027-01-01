@@ -16,10 +16,11 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.setup import async_setup_component
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from custom_components.folonia import exposure, protocol
+from custom_components.folonia import exposure, protocol, settings
 from custom_components.folonia.const import (
     CONF_CONTROL,
     CONF_EXEMPT,
+    CONF_EXEMPT_KEYS,
     CONF_LINK_ID,
     CONF_LOCK_HASH,
     CONF_LOCK_OPEN,
@@ -313,9 +314,17 @@ async def test_portes_seule_l_ouverture_sous_code(
     async def command(service: str, **extra) -> dict:
         return await fake.request("command", entity_id="cover.garage", service=service, **extra)
 
-    # Fermer, arrêter, position zéro : sans code.
+    # Fermé, un portail à impulsion s'ouvrirait : fermer, arrêter, position zéro, sous code.
+    assert (await command("cover.close_cover"))["error"] == "code_required"
+    assert (await command("cover.stop_cover"))["error"] == "code_required"
+    zero = await command("cover.set_cover_position", data={"position": 0})
+    assert zero["error"] == "code_required"
+    # Ouvert ou qui s'ouvre : sans code.
+    hass.states.async_set("cover.garage", "open", {"device_class": "garage"})
     assert (await command("cover.close_cover"))["ok"] is True
+    hass.states.async_set("cover.garage", "opening", {"device_class": "garage"})
     assert (await command("cover.stop_cover"))["ok"] is True
+    hass.states.async_set("cover.garage", "open", {"device_class": "garage"})
     zero = await command("cover.set_cover_position", data={"position": 0})
     assert zero["ok"] is True
     # Ouvrir, même à moitié : le code.
@@ -562,6 +571,7 @@ async def test_appareil_exempte_lu_et_ouvert_sans_code(
             **entry.options,
             CONF_CONTROL: ["cover.garage", "lock.entree"],
             CONF_EXEMPT: ["cover.garage"],
+            CONF_EXEMPT_KEYS: settings.exemption_keys(hass, ["cover.garage"]),
         },
     )
     await hass.async_block_till_done()
@@ -660,12 +670,18 @@ async def test_affaiblir_une_alarme_armee_demande_le_code(
     hass.states.async_set("alarm_control_panel.maison", "armed_away", {"friendly_name": "Alarme"})
     state = hass.states.get("alarm_control_panel.maison")
     service = "alarm_control_panel.alarm_arm_home"
-    assert exposure.needs_code(state, service, {}) is True
+    assert exposure.needs_code(hass, state, service, {}) is True
     hass.states.async_set("alarm_control_panel.maison", "triggered")
-    assert exposure.needs_code(hass.states.get("alarm_control_panel.maison"), service, {}) is True
+    assert (
+        exposure.needs_code(hass, hass.states.get("alarm_control_panel.maison"), service, {})
+        is True
+    )
     hass.states.async_set("alarm_control_panel.maison", "disarmed")
-    assert exposure.needs_code(hass.states.get("alarm_control_panel.maison"), service, {}) is False
-    assert exposure.needs_code(state, "alarm_control_panel.alarm_disarm", {}) is True
+    assert (
+        exposure.needs_code(hass, hass.states.get("alarm_control_panel.maison"), service, {})
+        is False
+    )
+    assert exposure.needs_code(hass, state, "alarm_control_panel.alarm_disarm", {}) is True
 
 
 def test_requetes_mal_formees_et_adresses_refusees() -> None:

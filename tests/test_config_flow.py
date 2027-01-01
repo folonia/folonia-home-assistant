@@ -14,6 +14,7 @@ from custom_components.folonia.const import (
     CONF_CODE,
     CONF_CONTROL,
     CONF_EXEMPT,
+    CONF_EXEMPT_KEYS,
     CONF_LOCK_OPEN,
     CONF_LOCK_READ,
     CONF_READ,
@@ -62,6 +63,7 @@ async def test_appariement_par_code(hass: HomeAssistant, folonia: tuple[FakeFolo
         CONF_LOCK_OPEN: True,
         CONF_LOCK_READ: True,
         CONF_EXEMPT: [],
+        CONF_EXEMPT_KEYS: {},
     }
     assert fake.paired_with == [{"code": "K7QM4XT2", "component": VERSION}]
 

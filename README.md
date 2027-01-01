@@ -123,14 +123,21 @@ Chaque protection est **cochée par défaut, expliquée, et se décoche** : nous
 faut pour la sécurité ; si vous préférez faire autrement, vous décidez en connaissance de cause.
 
 **Ce que le code couvre :** serrures, alarme, portails, portes, fenêtres, et aussi tout ce qui peut
-commander un portail sans le dire : interrupteurs et relais, scripts, scènes, volets sans type. Pour
-une prise de salon que vous voulez commander librement, réglez-la **Sans code**. Fermer un portail ou
-une porte de garage ne demande jamais de code, et un store ou un volet roulant s’ouvrent sans code.
-Un code accepté vaut jusqu’à la fin de l’appel. Oscar vous reconnaît à votre seul numéro.
+commander un portail sans le dire : interrupteurs et relais (même présentés comme une lumière ou un
+ventilateur par « Changer le type »), scripts, scènes, volets sans type ou d’un type inconnu. Pour
+une prise de salon que vous voulez commander librement, réglez-la **Sans code**. Seuls les volets
+roulants, stores, rideaux, toiles, auvents et clapets s’ouvrent sans code. Fermer ou arrêter un
+portail ou une porte de garage ne demande de code que s’il est déjà fermé : un portail à bouton
+unique s’ouvrirait. Un code accepté vaut jusqu’à la fin de l’appel. Oscar vous reconnaît à votre
+seul numéro.
+
+Un « Sans code » vaut pour l’appareil choisi : supprimé puis remplacé par un autre du même nom, ou
+changé de type, il redemande le code.
 
 Lumières, ventilateurs, chauffage, chauffe-eau, humidificateurs, lecteurs et aspirateurs se commandent
-sans code. Si l’un d’eux pilote un accès (par exemple une « lumière » de modèle qui actionne le relais
-du portail), ne le partagez pas, ou exposez-le sous un interrupteur ou un volet, qui demandent le code.
+sans code. Si l’un d’eux pilote un accès (par exemple une « lumière » de modèle ou un groupe qui
+actionne le relais du portail), ne le partagez pas, ou exposez-le sous un interrupteur ou un volet,
+qui demandent le code.
 
 | Réglage | Par défaut | Ce qu’il fait |
 | --- | --- | --- |
@@ -139,8 +146,9 @@ du portail), ne le partagez pas, ou exposez-le sous un interrupteur ou un volet,
 | **Appareils sans code** | aucun | Parmi les appareils partagés sous protection, ceux qu’Oscar lit et commande sans code, même cases cochées. Par exemple la porte du garage, pour demander « J’ai bien fermé le garage ? » sans code. |
 | **Code chiffré**, **Mot de passe parlé** | aucun | Les secrets, l’un ou l’autre. Laissez le champ vide pour garder ce qui est réglé ; **Effacer** efface chacun. |
 
-- Verrouiller, armer une alarme désarmée, fermer et arrêter ne demandent jamais de code. Changer le
-  mode d’une alarme armée ou déclenchée en demande un : c’est l’affaiblir.
+- Verrouiller, armer une alarme désarmée, fermer ou arrêter un portail ouvert ne demandent jamais de
+  code. Changer le mode d’une alarme armée ou déclenchée en demande un : c’est l’affaiblir.
+- Sans code ni mot de passe réglé, Oscar ne commande rien de ce qui est sous code, et le dit.
 - Un secret n’est exigé que si une protection cochée porte sur un appareil partagé et non
   exempté ; sinon, rien n’est imposé. Effacer le dernier secret alors qu’il protège encore un
   appareil partagé est refusé.

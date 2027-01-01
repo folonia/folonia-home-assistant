@@ -19,6 +19,7 @@ import aiohttp
 from homeassistant.components import persistent_notification
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, State, callback
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.storage import Store
@@ -42,6 +43,7 @@ from .const import (
     STATE_SETTLE_DEADLINE,
     STATES_IN_TRANSIT,
     UNAWAITED_DOMAINS,
+    UNAWAITED_GRACE,
     VERSION,
 )
 from .journal import Journal
@@ -67,6 +69,12 @@ def voice_lock(options: Mapping[str, Any]) -> VoiceLock:
         options.get(CONF_PHRASE_HASH),
         options.get(CONF_PHRASE_SALT),
     )
+
+
+def _log_late_failure(task: asyncio.Task[Any]) -> None:
+    """Un script qui échoue après avoir été dit lancé : l'erreur va au journal de Home Assistant."""
+    if not task.cancelled() and (err := task.exception()) is not None:
+        _LOGGER.warning("script ou scène lancé par Oscar en échec : %s", err)
 
 
 def storage_key(entry_id: str) -> str:
@@ -323,7 +331,7 @@ class FoloniaLink:
             if entity_id in shown and (state := self.hass.states.get(entity_id)) is not None
         ]
         options = self.entry.options
-        sensitive = [s.entity_id for s in found if exposure.read_guarded(s, options)]
+        sensitive = [s.entity_id for s in found if exposure.read_guarded(self.hass, s, options)]
         verdict = "ok"
         if sensitive:
             verdict = await self._verify(request.code, sensitive[0])
@@ -388,17 +396,21 @@ class FoloniaLink:
                 return protocol.error(request.id, "bad_request")
             data[key] = value
         options = self.entry.options
-        coded = exposure.command_guarded(state, request.service, data, options)
+        coded = exposure.command_guarded(self.hass, state, request.service, data, options)
         if coded:
             verdict = await self._verify(request.code, entity_id)
+            if verdict == "forbidden":
+                # Aucun code n'est réglé : Oscar le dit, plutôt qu'un échec sans raison.
+                verdict = "code_not_set"
             if verdict != "ok":
                 return protocol.error(request.id, verdict)
         started = self.hass.loop.time()
         try:
             async with asyncio.timeout(SERVICE_TIMEOUT):
-                await self.hass.services.async_call(
-                    domain, service, data, blocking=domain not in UNAWAITED_DOMAINS
-                )
+                if domain in UNAWAITED_DOMAINS:
+                    await self._launch(domain, service, data)
+                else:
+                    await self.hass.services.async_call(domain, service, data, blocking=True)
         except Exception as err:  # tout refus de Home Assistant est un échec, dit à Oscar
             _LOGGER.warning("commande Folonia refusée par Home Assistant : %s", err)
             self.journal.record(f"commande refusée : {service}", entity_id, refused=True)
@@ -408,10 +420,36 @@ class FoloniaLink:
             f"a commandé : {service} → {after.state if after else 'inconnu'}", entity_id
         )
         # L'état d'une entité sensible ne sort qu'avec le bon code, après une commande aussi.
-        hidden = not coded and exposure.read_guarded(state, options)
+        hidden = not coded and exposure.read_guarded(self.hass, state, options)
         if after is None or hidden:
             return protocol.ok(request.id)
         return protocol.ok(request.id, result=exposure.snapshot(after))
+
+    async def _launch(self, domain: str, service: str, data: dict[str, Any]) -> None:
+        """Un script ou une scène : attendu un court instant, pour qu'un échec immédiat soit dit,
+        puis laissé à sa course. Un script lent ne retient pas les demandes suivantes.
+
+        `script.turn_on` ne rend jamais l'erreur d'un script : le script est appelé par son
+        propre service, qui la rend.
+        """
+        if domain == "script":
+            entry = er.async_get(self.hass).async_get(data["entity_id"])
+            if (
+                entry
+                and entry.platform == "script"
+                and self.hass.services.has_service("script", entry.unique_id)
+            ):
+                domain, service, data = "script", entry.unique_id, {}
+        task = self.hass.async_create_task(
+            self.hass.services.async_call(domain, service, data, blocking=True),
+            f"{DOMAIN} {domain}.{service}",
+            eager_start=True,
+        )
+        done, _ = await asyncio.wait({task}, timeout=UNAWAITED_GRACE)
+        if task in done:
+            task.result()
+            return
+        task.add_done_callback(_log_late_failure)
 
     async def _settled_state(self, before: State, started: float) -> State | None:
         """L'état après une commande : le service répond souvent avant l'appareil (Zigbee, MQTT).

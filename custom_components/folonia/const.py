@@ -38,6 +38,9 @@ CONF_LOCK_OPEN = "lock_open"
 DEFAULT_LOCK_OPEN = True
 #: Appareils partagés lus et commandés sans code, même cases cochées. Vide par défaut.
 CONF_EXEMPT = "exempt"
+#: Pour chaque exemption, l'appareil exempté : son identifiant au registre et sa classe. Un autre
+#: appareil qui reprend le nom, ou le même reclassé, n'est plus exempté.
+CONF_EXEMPT_KEYS = "exempt_keys"
 
 #: Le mécanisme existant de Home Assistant : « exposer aux assistants vocaux » (Assist).
 ASSISTANT = "conversation"
@@ -88,17 +91,26 @@ CONTROL_DOMAINS = frozenset(SERVICES)
 
 #: Ce qui ouvre la maison : serrures, alarme, et les ouvertures qui y donnent accès.
 LOCKED_DOMAINS = frozenset({"lock", "alarm_control_panel"})
-LOCKED_COVER_CLASSES = frozenset({"garage", "garage_door", "gate", "door", "window"})
+#: Les seuls volets libres : ceux qui ne donnent pas accès à la maison. Tout autre volet, sans
+#: classe ou d'une classe inconnue (« Gate », « portail »), est traité comme un portail.
+FREE_COVER_CLASSES = frozenset({"shutter", "blind", "curtain", "shade", "awning", "damper"})
+#: Un volet-portail ne se ferme ou ne s'arrête sans code que s'il est ouvert ou s'ouvre : fermé,
+#: un portail à impulsion s'ouvrirait.
+COVER_OPEN_STATES = frozenset({"open", "opening"})
 #: Ce qui peut ouvrir la maison sans qu'on le sache : un relais de portail, un script, une scène.
 #: Toute commande y demande le code, sauf appareil laissé « Sans code » (relecture du 1er janvier
-#: 2027). Un volet sans classe est traité comme un portail ; « shutter » et « blind » restent
-#: libres.
+#: 2027).
 GUARDED_COMMAND_DOMAINS = frozenset({"switch", "input_boolean", "script", "scene"})
+#: Un interrupteur présenté comme une lumière, un ventilateur… (« Changer le type ») reste un
+#: relais : toute commande y demande le code, comme à un interrupteur.
+RELAY_PLATFORMS = frozenset({"switch_as_x"})
 #: Lancés sans attendre leur fin : un script lent ne retient pas les demandes suivantes.
 UNAWAITED_DOMAINS = frozenset({"script", "scene"})
+#: Le temps laissé à un script ou une scène pour échouer avant d'être dit lancé, en secondes.
+UNAWAITED_GRACE = 2.0
 #: Sous code tant que `lock_open` est coché (par défaut) : déverrouiller, désarmer, ouvrir une
 #: porte ou un portail (`set_cover_position` au-dessus de zéro aussi). Verrouiller, armer une
-#: alarme désarmée, fermer et arrêter passent sans code.
+#: alarme désarmée, fermer ou arrêter un portail ouvert passent sans code.
 LOCKED_SERVICES = frozenset({"lock.unlock", "alarm_control_panel.alarm_disarm"})
 LOCKED_COVER_SERVICES = frozenset({"cover.open_cover", "cover.set_cover_position"})
 

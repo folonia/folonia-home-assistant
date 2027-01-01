@@ -16,12 +16,13 @@ from functools import partial
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers.start import async_at_started
 from homeassistant.helpers.storage import Store
 from homeassistant.helpers.typing import ConfigType
 
-from . import panel, websocket
+from . import panel, settings, websocket
 from .api import async_unlink
 from .const import CONF_SECRET, CONF_URL, CONF_VERIFY_SSL, DOMAIN
 from .link import STORAGE_VERSION, FoloniaLink, storage_key
@@ -49,7 +50,17 @@ async def async_setup_entry(hass: HomeAssistant, entry: FoloniaConfigEntry) -> b
     await panel.async_register_panel(hass)
     entry.async_on_unload(partial(panel.async_remove_panel, hass))
     link.async_start()
+    entry.async_on_unload(async_at_started(hass, partial(_migrate_exemptions, entry)))
     return True
+
+
+@callback
+def _migrate_exemptions(entry: FoloniaConfigEntry, hass: HomeAssistant) -> None:
+    """Une fois les appareils chargés : chaque exemption d'avant 0.6.0 reçoit l'empreinte de son
+    appareil. D'ici là, elle ne vaut rien et le code est demandé."""
+    migrated = settings.migrate_exemptions(hass, entry.options)
+    if migrated is not None:
+        hass.config_entries.async_update_entry(entry, options=migrated)
 
 
 async def _options_updated(hass: HomeAssistant, entry: FoloniaConfigEntry) -> None:

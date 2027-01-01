@@ -27,6 +27,7 @@ from . import exposure, protocol
 from .const import (
     CONF_CONTROL,
     CONF_EXEMPT,
+    CONF_EXEMPT_KEYS,
     CONF_LOCK_HASH,
     CONF_LOCK_OPEN,
     CONF_LOCK_READ,
@@ -65,7 +66,7 @@ def protectable(hass: HomeAssistant, entity_ids: Iterable[str]) -> list[str]:
         entity_id
         for entity_id in entity_ids
         if (state := hass.states.get(entity_id)) is not None
-        and (exposure.is_sensitive(state) or exposure.opens_home(state))
+        and (exposure.is_sensitive(state) or exposure.opens_home(hass, state))
     ]
 
 
@@ -75,15 +76,48 @@ def shared(
 ) -> tuple[list[str], list[str], list[str]]:
     """Lu, commandé, sans code : les listes enregistrées, réduites à ce qui est permis.
 
-    Une entité qui a perdu son exposition aux assistants vocaux en disparaît.
+    Une entité qui a perdu son exposition aux assistants vocaux en disparaît. Une exemption
+    dont l'appareil a changé (un autre a repris son nom, ou il a changé de classe) aussi.
     """
     exposed = set(exposure.exposed_to_assist(hass))
     controllable = set(exposure.controllable(hass))
     read = [e for e in options.get(CONF_READ, []) if e in exposed]
     control = [e for e in options.get(CONF_CONTROL, []) if e in controllable]
     allowed = set(protectable(hass, {*read, *control}))
-    exempt = [e for e in options.get(CONF_EXEMPT, []) if e in allowed]
+    exempt = [
+        e
+        for e in options.get(CONF_EXEMPT, [])
+        if e in allowed
+        and (state := hass.states.get(e)) is not None
+        and exposure.is_exempt(hass, state, options)
+    ]
     return read, control, exempt
+
+
+@callback
+def exemption_keys(hass: HomeAssistant, exempt: Iterable[str]) -> dict[str, dict[str, str | None]]:
+    """L'empreinte de chaque appareil exempté, tel qu'il est à cet instant."""
+    return {
+        entity_id: exposure.exemption_key(hass, state)
+        for entity_id in exempt
+        if (state := hass.states.get(entity_id)) is not None
+    }
+
+
+@callback
+def migrate_exemptions(hass: HomeAssistant, options: Mapping[str, Any]) -> dict[str, Any] | None:
+    """Les exemptions d'avant 0.6.0 n'ont pas d'empreinte : elles reçoivent celle de l'appareil
+    présent, une fois Home Assistant démarré. Un appareil absent perd la sienne. Rend les
+    nouvelles options, ou `None` s'il n'y a rien à reprendre."""
+    chosen = [e for e in options.get(CONF_EXEMPT, []) if isinstance(e, str)]
+    stored = options.get(CONF_EXEMPT_KEYS)
+    keys = dict(stored) if isinstance(stored, Mapping) else {}
+    missing = [e for e in chosen if e not in keys]
+    if not missing:
+        return None
+    keys.update(exemption_keys(hass, missing))
+    kept = [e for e in chosen if e in keys]
+    return {**options, CONF_EXEMPT: kept, CONF_EXEMPT_KEYS: {e: keys[e] for e in kept}}
 
 
 @callback
@@ -100,7 +134,7 @@ def guarded(
         state = hass.states.get(entity_id)
         if state is None or entity_id in exempt:
             continue
-        if lock_open and entity_id in control and exposure.opens_home(state):
+        if lock_open and entity_id in control and exposure.opens_home(hass, state):
             return True
         if lock_read and exposure.is_sensitive(state):
             return True
@@ -154,11 +188,15 @@ def apply_choices(
     allowed = set(protectable(hass, {*new_read, *new_control}))
     chosen = kept_exempt if exempt is None else exempt
     new_exempt = list(dict.fromkeys(e for e in chosen if e in allowed))
+    # L'empreinte de l'appareil tel qu'il est à l'enregistrement : c'est lui qui est exempté.
+    keys = exemption_keys(hass, new_exempt)
+    new_exempt = [e for e in new_exempt if e in keys]
     return {
         **options,
         CONF_READ: new_read,
         CONF_CONTROL: new_control,
         CONF_EXEMPT: new_exempt,
+        CONF_EXEMPT_KEYS: keys,
         CONF_LOCK_OPEN: exposure.lock_open(options) if lock_open is None else bool(lock_open),
         CONF_LOCK_READ: exposure.lock_read(options) if lock_read is None else bool(lock_read),
     }
@@ -214,7 +252,7 @@ def describe_choices(hass: HomeAssistant, options: Mapping[str, Any]) -> list[di
         if state is None:
             continue
         sensitive = exposure.is_sensitive(state)
-        opens = exposure.opens_home(state)
+        opens = exposure.opens_home(hass, state)
         device_class = state.attributes.get("device_class")
         area = exposure.area_entry(hass, entity_id)
         devices.append(
