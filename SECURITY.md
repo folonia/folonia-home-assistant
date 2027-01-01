@@ -31,5 +31,9 @@ la retirons et Home Assistant vous propose la mise à jour.
 - Un volet roulant, un store, un rideau ou un auvent s’ouvre sans code, et un appareil réglé « Sans
   code » aussi : voir le README.
 - Lumières, ventilateurs, chauffage et autres appareils du quotidien se commandent sans code, sauf un
-  interrupteur présenté comme tel. Un accès piloté par l’un d’eux (lumière de modèle, groupe) doit
-  rester hors du partage, ou être exposé sous un interrupteur ou un volet.
+  interrupteur présenté comme tel ou un groupe qui contient un accès. Un accès piloté par l’un
+  d’eux d’une autre façon (lumière de modèle, automatisation) doit rester hors du partage, ou être
+  exposé sous un interrupteur ou un volet.
+- Fermer un portail ouvert se fait sans code : si son état est faux (capteur de fin de course en
+  panne), un portail à impulsion fermé peut s’ouvrir.
+- Un « Sans code » d’un appareil sans identifiant unique (YAML) suit son nom et son type.

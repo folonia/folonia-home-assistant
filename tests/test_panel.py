@@ -158,6 +158,8 @@ async def test_lecture_des_reglages(
             CONF_LOCK_OPEN: True,
             CONF_LOCK_READ: True,
             CONF_EXEMPT: ["cover.garage"],
+            # L'empreinte de la porte du garage de `_home`, hors registre des entités.
+            CONF_EXEMPT_KEYS: {"cover.garage": {"id": None, "platform": None, "class": "garage"}},
             CONF_LOCK_HASH: lock_hash,
             CONF_LOCK_SALT: lock_salt,
         },
@@ -624,17 +626,16 @@ async def test_reglages_d_une_installation_0_4(
     assert result["protections"]["lock_open"] is old[CONF_LOCK_OPEN]
     assert result["secrets"] == {"code": False, "phrase": True}
     assert result["secret_needed"] is False
-    assert _choices(result)["cover.garage"] == (True, True, True)
+    # Ce qui ouvre la maison n'est pas repris : la personne recoche « Sans code » une fois.
+    assert _choices(result)["cover.garage"] == (True, True, False)
     assert entry.options[CONF_PHRASE_HASH] == phrase_hash
     assert entry.options[CONF_LOCK_OPEN] is old[CONF_LOCK_OPEN]
     assert entry.options[CONF_LOCK_READ] is True
-    assert entry.options[CONF_EXEMPT] == old[CONF_EXEMPT]
+    assert entry.options[CONF_EXEMPT] == []
+    assert entry.options[CONF_EXEMPT_KEYS] == {}
     assert _seen(hass, entry.options) == before
-    # Les protections et les exemptions s'appliquent comme avant : au démarrage, chaque
-    # exemption a reçu l'empreinte de son appareil.
-    assert set(entry.options[CONF_EXEMPT_KEYS]) == set(old[CONF_EXEMPT])
+    # Garage et serrure redemandent le code tant qu'ils ne sont pas recochés.
     for entity_id in ("cover.garage", "lock.entree"):
         state = hass.states.get(entity_id)
-        guarded = exposure.read_guarded(hass, state, entry.options)
-        assert guarded is (entity_id not in old[CONF_EXEMPT])
+        assert exposure.read_guarded(hass, state, entry.options) is True
     assert await hass.config_entries.async_unload(entry.entry_id)

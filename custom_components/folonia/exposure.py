@@ -115,8 +115,40 @@ def _guarded_domain(hass: HomeAssistant, state: State) -> bool:
     return state.domain in GUARDED_COMMAND_DOMAINS or _relay(hass, state)
 
 
+#: Un groupe de groupes : au-delà, on ne cherche plus, et le groupe est tenu pour un accès.
+GROUP_DEPTH = 3
+
+
 @callback
-def opens_home(hass: HomeAssistant, state: State) -> bool:
+def _members(state: State) -> list[str] | None:
+    """Les membres d'un groupe (plateforme `group`, ancien groupe) : l'attribut `entity_id`."""
+    members = state.attributes.get("entity_id")
+    if isinstance(members, (list, tuple)):
+        return [m for m in members if isinstance(m, str)]
+    return None
+
+
+@callback
+def _group_opens(hass: HomeAssistant, state: State, depth: int) -> bool | None:
+    """Pour un groupe : un de ses membres ouvre-t-il la maison ? `None` si ce n'est pas un groupe.
+
+    Un groupe de lumières qui contient le relais du portail, ou un groupe de volets qui contient
+    un portail, ouvre la maison : toute commande y demande le code (second passage du 1er
+    janvier 2027). Un groupe de volets roulants seuls reste libre.
+    """
+    members = _members(state)
+    if members is None:
+        return None
+    if depth >= GROUP_DEPTH:
+        return True
+    return any(
+        (member := hass.states.get(entity_id)) is not None and opens_home(hass, member, depth + 1)
+        for entity_id in members
+    )
+
+
+@callback
+def opens_home(hass: HomeAssistant, state: State, depth: int = 0) -> bool:
     """Serrures, alarme, portail, porte de garage : ce qui ouvre la maison.
 
     Aussi ce qui peut l'ouvrir sans le dire : relais (même présenté comme une lumière),
@@ -126,6 +158,9 @@ def opens_home(hass: HomeAssistant, state: State) -> bool:
     """
     if state.domain in LOCKED_DOMAINS or _guarded_domain(hass, state):
         return True
+    group = _group_opens(hass, state, depth)
+    if group is not None:
+        return group
     if state.domain != "cover":
         return False
     return state.attributes.get("device_class") not in FREE_COVER_CLASSES
@@ -144,7 +179,8 @@ def needs_code(hass: HomeAssistant, state: State, service: str, data: Mapping[st
     if not opens_home(hass, state):
         return False
     # Un relais, un script ou une scène : on ne sait pas ce qu'ils ouvrent, toute commande compte.
-    if _guarded_domain(hass, state):
+    # Un groupe qui contient un accès aussi : « fermer » part à tous ses membres, même fermés.
+    if _guarded_domain(hass, state) or _members(state) is not None:
         return True
     if service.startswith("alarm_control_panel.alarm_arm_"):
         return state.state != "disarmed"

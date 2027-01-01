@@ -319,14 +319,20 @@ async def test_exemptions_d_avant_0_6_reprises_au_demarrage(
     """Sans empreinte, une exemption ne vaut rien ; au démarrage, elle reçoit celle de son
     appareil s'il est là, et tombe sinon."""
     _, entry, _ = linked
-    await _share(hass, entry, "switch.prise", "switch.turn_on", {})
-    legacy = {**entry.options, CONF_EXEMPT: ["switch.prise", "switch.disparue"]}
+    hass.states.async_set("binary_sensor.porte", "off", {"device_class": "door"})
+    hass.states.async_set("cover.portail", "closed", {"device_class": "gate"})
+    legacy = {
+        **entry.options,
+        CONF_EXEMPT: ["binary_sensor.porte", "cover.portail", "binary_sensor.disparue"],
+    }
     legacy.pop(CONF_EXEMPT_KEYS, None)
-    state = hass.states.get("switch.prise")
+    state = hass.states.get("binary_sensor.porte")
     assert exposure.is_exempt(hass, state, legacy) is False
     migrated = settings.migrate_exemptions(hass, legacy)
     assert migrated is not None
-    assert migrated[CONF_EXEMPT] == ["switch.prise"]
+    # Le capteur est repris ; le portail, qui ouvre la maison, ne l'est pas (I) : il a pu prendre
+    # le nom d'une fenêtre exemptée.
+    assert migrated[CONF_EXEMPT] == ["binary_sensor.porte"]
     assert exposure.is_exempt(hass, state, migrated) is True
     assert settings.migrate_exemptions(hass, migrated) is None
 
@@ -406,8 +412,10 @@ async def test_exemption_d_avant_0_6_pas_reprise_par_un_appareil_plus_recent(
     registry = er.async_get(hass)
     saved = dt_util.utcnow()
     await asyncio.sleep(0.01)
-    relais = registry.async_get_or_create("switch", "demo", "relais", suggested_object_id="prise")
-    await _share(hass, entry, relais.entity_id, "switch.turn_on", {})
+    relais = registry.async_get_or_create(
+        "binary_sensor", "demo", "porte", suggested_object_id="porte"
+    )
+    hass.states.async_set(relais.entity_id, "off", {"device_class": "door"})
     legacy = {**entry.options, CONF_EXEMPT: [relais.entity_id]}
     legacy.pop(CONF_EXEMPT_KEYS, None)
     migrated = settings.migrate_exemptions(hass, legacy, saved)
@@ -432,3 +440,77 @@ async def test_fermer_un_portail_a_l_etat_suppose_demande_le_code(
         state="open",
     )
     await _coded(fake, calls, "cover.portail", "cover.close_cover")
+
+
+async def _group(hass, entry, entity_id, members, state="open", **attributes) -> list[str]:
+    calls: list[str] = []
+
+    async def record(call) -> None:
+        calls.append(call.service)
+
+    domain = entity_id.split(".")[0]
+    for service in ("turn_on", "turn_off", "open_cover", "close_cover", "stop_cover"):
+        hass.services.async_register(domain, service, record)
+    hass.states.async_set(
+        entity_id, state, {"friendly_name": "Groupe", "entity_id": members, **attributes}
+    )
+    async_expose_entity(hass, "conversation", entity_id, True)
+    hass.config_entries.async_update_entry(
+        entry, options={**entry.options, CONF_CONTROL: [entity_id]}
+    )
+    await hass.async_block_till_done()
+    return calls
+
+
+@pytest.mark.parametrize("service", ["cover.close_cover", "cover.stop_cover"])
+async def test_groupe_de_portails_se_ferme_sous_code(
+    hass: HomeAssistant,
+    linked: tuple[FakeFolonia, MockConfigEntry, list[Event]],  # noqa: F811
+    service: str,
+) -> None:
+    """F : un portail ouvert et un fermé, le groupe se dit ouvert ; « fermer » part aux deux."""
+    fake, entry, _ = linked
+    hass.states.async_set("cover.portail_a", "open", {"device_class": "gate"})
+    hass.states.async_set("cover.portail_b", "closed", {"device_class": "gate"})
+    calls = await _group(hass, entry, "cover.portails", ["cover.portail_a", "cover.portail_b"])
+    await _coded(fake, calls, "cover.portails", service)
+
+
+async def test_groupe_de_volets_roulants_reste_libre(
+    hass: HomeAssistant,
+    linked: tuple[FakeFolonia, MockConfigEntry, list[Event]],  # noqa: F811
+) -> None:
+    fake, entry, _ = linked
+    hass.states.async_set("cover.volet_a", "closed", {"device_class": "shutter"})
+    hass.states.async_set("cover.volet_b", "closed", {"device_class": "shutter"})
+    await _group(hass, entry, "cover.volets", ["cover.volet_a", "cover.volet_b"], state="closed")
+    for service in ("cover.open_cover", "cover.close_cover"):
+        reply = await fake.request("command", entity_id="cover.volets", service=service, data={})
+        assert reply["ok"] is True, service
+
+
+async def test_groupe_de_lumieres_avec_un_relais_sous_code(
+    hass: HomeAssistant,
+    linked: tuple[FakeFolonia, MockConfigEntry, list[Event]],  # noqa: F811
+) -> None:
+    """G : un groupe de lumières qui contient le relais du portail (présenté en lumière)."""
+    fake, entry, _ = linked
+    relais = er.async_get(hass).async_get_or_create(
+        "light", "switch_as_x", "relais", suggested_object_id="relais"
+    )
+    hass.states.async_set(relais.entity_id, "off")
+    hass.states.async_set("light.salon", "off")
+    calls = await _group(
+        hass, entry, "light.entree", [relais.entity_id, "light.salon"], state="off"
+    )
+    await _coded(fake, calls, "light.entree", "light.turn_on")
+    # Un groupe de vraies lumières reste libre, et un groupe de groupes trop profond est un accès.
+    calls = await _group(hass, entry, "light.cuisine", ["light.salon"], state="off")
+    reply = await fake.request(
+        "command", entity_id="light.cuisine", service="light.turn_on", data={}
+    )
+    assert reply["ok"] is True
+    hass.states.async_set("light.g1", "off", {"entity_id": ["light.cuisine"]})
+    hass.states.async_set("light.g2", "off", {"entity_id": ["light.g1"]})
+    hass.states.async_set("light.g3", "off", {"entity_id": ["light.g2"]})
+    assert exposure.opens_home(hass, hass.states.get("light.g3")) is True

@@ -131,13 +131,19 @@ portail ou une porte de garage ne demande de code que s’il est déjà fermé :
 unique s’ouvrirait. Un code accepté vaut jusqu’à la fin de l’appel. Oscar vous reconnaît à votre
 seul numéro.
 
+Un groupe qui contient un accès (un portail, une serrure, un relais) demande le code pour toute
+commande, fermer compris ; un groupe de volets roulants ou de lumières reste libre.
+
 Un « Sans code » vaut pour l’appareil choisi : supprimé puis remplacé par un autre du même nom, ou
-changé de type, il redemande le code.
+changé de type, il redemande le code. Un appareil sans identifiant unique (écrit en YAML sans
+`unique_id`) n’a que son nom et son type : son « Sans code » passe à un remplaçant du même nom et du
+même type. À la mise à jour vers 0.6.0, les « Sans code » des portes, portails, serrures et
+alarmes tombent : recochez-les une fois.
 
 Lumières, ventilateurs, chauffage, chauffe-eau, humidificateurs, lecteurs et aspirateurs se commandent
-sans code. Si l’un d’eux pilote un accès (par exemple une « lumière » de modèle ou un groupe qui
-actionne le relais du portail), ne le partagez pas, ou exposez-le sous un interrupteur ou un volet,
-qui demandent le code.
+sans code. Si l’un d’eux pilote un accès (par exemple une « lumière » de modèle qui actionne le
+relais du portail), ne le partagez pas, ou exposez-le sous un interrupteur ou un volet, qui
+demandent le code.
 
 | Réglage | Par défaut | Ce qu’il fait |
 | --- | --- | --- |

@@ -112,7 +112,9 @@ def migrate_exemptions(
     """Les exemptions d'avant 0.6.0 n'ont pas d'empreinte : elles reçoivent celle de l'appareil
     présent, une fois Home Assistant démarré. Un appareil absent perd la sienne, et un appareil
     inscrit au registre après le dernier enregistrement des réglages (`saved`) aussi : ce n'est
-    pas lui qui a été exempté. Rend les nouvelles options, ou `None` s'il n'y a rien à reprendre.
+    pas lui qui a été exempté. Rien de ce qui ouvre la maison n'est repris : un portail a pu
+    prendre le nom d'une fenêtre exemptée ; la personne le recoche une fois. Rend les nouvelles
+    options, ou `None` s'il n'y a rien à reprendre.
     """
     chosen = [e for e in options.get(CONF_EXEMPT, []) if isinstance(e, str)]
     stored = options.get(CONF_EXEMPT_KEYS)
@@ -124,7 +126,9 @@ def migrate_exemptions(
     missing = [
         e
         for e in missing
-        if saved is None or (entry := registry.async_get(e)) is None or entry.created_at <= saved
+        if (saved is None or (entry := registry.async_get(e)) is None or entry.created_at <= saved)
+        and (state := hass.states.get(e)) is not None
+        and not exposure.opens_home(hass, state)
     ]
     keys.update(exemption_keys(hass, missing))
     kept = [e for e in chosen if e in keys]
